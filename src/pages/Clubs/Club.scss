@@ -48,7 +48,7 @@
   border-bottom: 1px solid #e4e6e9;
   box-shadow: 0 8px 24px rgba(30, 35, 45, 0.06);
   position: sticky;
-  top: 120px;
+  top: var(--nav-h);
   z-index: 10;
   backdrop-filter: blur(12px);
 }
@@ -424,18 +424,6 @@
 
   .clubs-page__filter-list {
     justify-content: center;
-  }
-}
-
-@media (max-width: 1350px) and (min-width: 1001px) {
-  .clubs-page__filters {
-    top: 92px;
-  }
-}
-
-@media (max-width: 1000px) {
-  .clubs-page__filters {
-    top: 0;
   }
 }
 

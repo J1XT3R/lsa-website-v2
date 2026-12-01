@@ -105,13 +105,13 @@ export function buildSearchDocuments({
   };
 
   for (const link of navLinks || []) {
-    addPage(link.to, link.name, link.name, "");
+    addPage(link.to, link.label || link.name, link.label || link.name, "");
     for (const sub of link.subLinks || []) {
       const href = sub.directLink ? sub.to : childPath(link.to, sub.to);
-      addPage(href, sub.name, link.name, "", isExternal(href));
+      addPage(href, sub.name, link.label || link.name, "", isExternal(href));
       for (const nested of sub.subLinks2 || []) {
         const nestedHref = childPath(link.to, nested.to);
-        addPage(nestedHref, nested.name, link.name, "");
+        addPage(nestedHref, nested.name, link.label || link.name, "");
       }
     }
   }

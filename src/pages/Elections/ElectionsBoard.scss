@@ -122,7 +122,7 @@
   border-bottom: 1px solid #e4e6e9;
   box-shadow: 0 8px 24px rgba(30, 35, 45, 0.06);
   position: sticky;
-  top: 120px;
+  top: var(--nav-h);
   z-index: 10;
   backdrop-filter: blur(12px);
 }
@@ -1167,18 +1167,6 @@
   .elections-dev__filter-btn:hover {
     border-color: var(--filter-color);
     transform: translateY(-1px);
-  }
-}
-
-@media (max-width: 1350px) and (min-width: 1001px) {
-  .elections-dev__filters {
-    top: 92px;
-  }
-}
-
-@media (max-width: 1000px) {
-  .elections-dev__filters {
-    top: 0;
   }
 }
 

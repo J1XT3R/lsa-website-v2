@@ -111,7 +111,7 @@
 
 .detail-actions {
   position: sticky;
-  top: 120px;
+  top: var(--nav-h);
   z-index: 20;
   background: rgba(255, 255, 255, 0.96);
   border-bottom: 1px solid #e6e8ec;
@@ -608,17 +608,7 @@ a.detail-btn.detail-btn--dark,
   font-family: var(--primary-font);
 }
 
-@media (max-width: 1350px) {
-  .detail-actions {
-    top: 92px;
-  }
-}
-
 @media (max-width: 1000px) {
-  .detail-actions {
-    top: 0;
-  }
-
   .detail-board-nav {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

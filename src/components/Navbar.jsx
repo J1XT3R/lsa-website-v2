@@ -7,19 +7,13 @@ import {
   faMinus,
   faBars,
   faXmark,
-  faCaretDown,
-  faHouse,
-  faCheckToSlot,
-  faBook,
-  faUser,
-  faUsers,
-  faThumbTack,
-  faCaretRight,
+  faChevronDown,
 } from "@fortawesome/free-solid-svg-icons";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { buildNavLinks } from "../config/navLinks.js";
 import { areElectionBoardsPublic } from "../utils/electionAccess.js";
 import SiteSearch from "./SiteSearch.jsx";
+import "./Navbar.scss";
 
 function normalizeElectionNavKey(value) {
   return String(value || "")
@@ -42,7 +36,6 @@ function buildEnabledElectionSlugSet(electionsConfig) {
     if (key) set.add(key);
   };
 
-  // Include slugs currently available in contenders (already merged from sheet/config in App.jsx).
   const contenders = Array.isArray(electionsConfig?.contenders)
     ? electionsConfig.contenders
     : [];
@@ -51,7 +44,6 @@ function buildEnabledElectionSlugSet(electionsConfig) {
     add(c?.board);
   });
 
-  // Include explicit enabled board keys + any mapped meta slug/title.
   enabled.forEach((boardKey) => {
     add(boardKey);
     const match = metaEntries.find(
@@ -73,9 +65,7 @@ function buildEnabledElectionSlugSet(electionsConfig) {
 }
 
 function filterElectionSubNav(links, electionsConfig) {
-  if (!electionsConfig) {
-    return links;
-  }
+  if (!electionsConfig) return links;
 
   const allowed = buildEnabledElectionSlugSet(electionsConfig);
   const nextLinks = links.map((link) => {
@@ -92,287 +82,293 @@ function filterElectionSubNav(links, electionsConfig) {
     return { ...link, subLinks: filteredSubLinks };
   });
 
-  if (areElectionBoardsPublic(electionsConfig)) {
-    return nextLinks;
-  }
+  if (areElectionBoardsPublic(electionsConfig)) return nextLinks;
 
   return nextLinks.map((link) => {
     if (link.name !== "ELECTIONS") return link;
-    return {
-      ...link,
-      hasDropDown: false,
-      subLinks: [],
-    };
+    return { ...link, hasDropDown: false, subLinks: [] };
   });
 }
 
-const ICON_FALLBACK = {
-  HOME: faHouse,
-  "ABOUT LSA": faBook,
-  ORGANIZATIONS: faUser,
-  CLUBS: faUsers,
-  ELECTIONS: faCheckToSlot,
-  RESOURCES: faThumbTack,
+function itemHref(parentPath, item) {
+  if (!item) return "#";
+  if (item.directLink) return item.to;
+  if (item.hasDropDown && item.to == null) return null;
+  if (!item.to) return null;
+  return `${parentPath}/${item.to}`;
+}
+
+function NavAnchor({ to, className, children, onClick }) {
+  if (!to) return null;
+  return (
+    <Link className={className} to={to} onClick={onClick}>
+      {children}
+    </Link>
+  );
+}
+
+NavAnchor.propTypes = {
+  to: PropTypes.string,
+  className: PropTypes.string,
+  children: PropTypes.node,
+  onClick: PropTypes.func,
 };
-
-function subLinkHref(parentPath, subLink) {
-  if (subLink.directLink) return subLink.to;
-  if (subLink.hasDropDown && subLink.to == null) return "#";
-  return `${parentPath}/${subLink.to}`;
-}
-
-function nestedHref(parentPath, subLink2) {
-  return `${parentPath}/${subLink2.to}`;
-}
 
 function NavLogo() {
   return (
-    <Link className="logo" to="/">
+    <Link className="nav-logo" to="/">
       <img src={Logo} alt="Lowell Student Association" />
     </Link>
   );
 }
 
-function HamburgerSubRow({
-  parentTo,
-  parentId,
-  index,
-  subLink,
-  nestedOpen,
-  onToggleNested,
-}) {
-  const nestedList =
-    subLink.hasDropDown && nestedOpen && subLink.subLinks2 ? (
-      <ul className="ham-second-dropdowns">
-        {subLink.subLinks2.map((subLink2, idx) => (
-          <Link
-            key={`${parentId}-h-${index}-n-${idx}`}
-            to={nestedHref(parentTo, subLink2)}
-            className="link"
-          >
-            {subLink2.name}
-          </Link>
-        ))}
-      </ul>
-    ) : null;
-
+function MegaPanel({ parentTo, menu }) {
+  const { columns = [], featured, footer = [] } = menu;
   return (
-    <li
-      className="dropdown relative"
-      style={{
-        marginBottom:
-          nestedOpen && subLink.subLinks2
-            ? `${subLink.subLinks2.length * 31 + 10}px`
-            : "0px",
-      }}
-    >
-      <Link className="link flex-between" to={subLinkHref(parentTo, subLink)}>
-        {subLink.name}
-      </Link>
-      {subLink.hasDropDown && (
-        <FontAwesomeIcon
-          icon={nestedOpen ? faMinus : faPlus}
-          className="second-dropdown-icon"
-          onClick={onToggleNested}
-        />
-      )}
-      {nestedList}
-    </li>
-  );
-}
-
-HamburgerSubRow.propTypes = {
-  parentTo: PropTypes.string.isRequired,
-  parentId: PropTypes.number.isRequired,
-  index: PropTypes.number.isRequired,
-  nestedOpen: PropTypes.bool.isRequired,
-  onToggleNested: PropTypes.func.isRequired,
-  subLink: PropTypes.shape({
-    name: PropTypes.string.isRequired,
-    to: PropTypes.string,
-    hasDropDown: PropTypes.bool,
-    directLink: PropTypes.bool,
-    subLinks2: PropTypes.arrayOf(
-      PropTypes.shape({
-        name: PropTypes.string.isRequired,
-        to: PropTypes.string.isRequired,
-      }),
-    ),
-  }).isRequired,
-};
-
-const subLinkPropType = HamburgerSubRow.propTypes.subLink;
-
-function DesktopBigSubRow({
-  parentTo,
-  parentId,
-  index,
-  subLink,
-  rowOpen,
-  onToggleRow,
-}) {
-  const linkTo = subLink.directLink
-    ? subLink.to
-    : subLink.hasDropDown
-      ? "#"
-      : `${parentTo}/${subLink.to}`;
-
-  const nestedList = subLink.subLinks2 ? (
-    <ul
-      className="big-second-dropdowns"
-      style={{ display: rowOpen ? "flex" : "none" }}
-    >
-      {subLink.subLinks2.map((subLink2, idx) => (
-        <Link
-          key={`${parentId}-b-${index}-n-${idx}`}
-          to={nestedHref(parentTo, subLink2)}
-          className="link"
-        >
-          {subLink2.name}
-        </Link>
-      ))}
-    </ul>
-  ) : null;
-
-  return (
-    <li className="big-dropdown relative" onClick={onToggleRow}>
-      <Link className="link" to={linkTo}>
-        {subLink.name}{" "}
-        {subLink.hasDropDown ? (
-          <FontAwesomeIcon
-            icon={faCaretDown}
-            className="big-dropdown-icon right-caret"
-          />
-        ) : null}
-      </Link>
-      {nestedList}
-    </li>
-  );
-}
-
-DesktopBigSubRow.propTypes = {
-  parentTo: PropTypes.string.isRequired,
-  parentId: PropTypes.number.isRequired,
-  index: PropTypes.number.isRequired,
-  rowOpen: PropTypes.bool.isRequired,
-  onToggleRow: PropTypes.func.isRequired,
-  subLink: subLinkPropType,
-};
-
-function DesktopSmallSubRow({ parentTo, parentId, index, subLink }) {
-  const nestedList = subLink.subLinks2 ? (
-    <ul className="second-dropdowns">
-      {subLink.subLinks2.map((subLink2, idx) => (
-        <Link
-          key={`${parentId}-s-${index}-n-${idx}`}
-          to={nestedHref(parentTo, subLink2)}
-          className="link"
-        >
-          {subLink2.name}
-        </Link>
-      ))}
-    </ul>
-  ) : null;
-
-  return (
-    <li className="dropdown relative">
-      <Link className="link" to={subLinkHref(parentTo, subLink)}>
-        {subLink.name}{" "}
-        {subLink.hasDropDown ? (
-          <FontAwesomeIcon
-            icon={faCaretRight}
-            className="dropdown-icon right-caret"
-          />
-        ) : null}
-      </Link>
-      {nestedList}
-    </li>
-  );
-}
-
-DesktopSmallSubRow.propTypes = {
-  parentTo: PropTypes.string.isRequired,
-  parentId: PropTypes.number.isRequired,
-  index: PropTypes.number.isRequired,
-  subLink: subLinkPropType,
-};
-
-function HamburgerSection({
-  link,
-  sectionOpen,
-  mobileNestedOpen,
-  onToggleSection,
-  onToggleNested,
-}) {
-  const {
-    name,
-    subLinks = [],
-    hasDropDown,
-    id,
-    to,
-    icon = ICON_FALLBACK[name],
-  } = link;
-
-  const additionalMargin = subLinks.reduce((acc, subLink, index) => {
-    const nestedKey = `${id}-${index}`;
-    const nestedOn = !!mobileNestedOpen[nestedKey] && subLink.subLinks2?.length;
-    return nestedOn ? acc + subLink.subLinks2.length * 31 + 10 : acc;
-  }, 0);
-
-  return (
-    <div
-      className="relative ham-first-dropdowns"
-      style={{
-        marginBottom: sectionOpen
-          ? `${subLinks.length * 42 + additionalMargin}px`
-          : "0px",
-      }}
-    >
-      <Link to={to} className="link flex-between">
-        <div>
-          {icon && <FontAwesomeIcon icon={icon} className="icon" />} {name}
-        </div>
-      </Link>
-      {hasDropDown && (
-        <FontAwesomeIcon
-          icon={sectionOpen ? faMinus : faPlus}
-          className="dropdown-icon"
-          onClick={onToggleSection}
-        />
-      )}
-
-      {hasDropDown && sectionOpen && (
-        <ul className="ham-dropdowns">
-          {subLinks.map((subLink, index) => (
-            <HamburgerSubRow
-              key={`${id}-h-${index}`}
-              parentTo={to}
-              parentId={id}
-              index={index}
-              subLink={subLink}
-              nestedOpen={!!mobileNestedOpen[`${id}-${index}`]}
-              onToggleNested={() => onToggleNested(index)}
-            />
+    <div className="mega" role="navigation">
+      <div className={`mega__body${featured ? "" : " mega__body--plain"}`}>
+        <div className="mega__columns">
+          {columns.map((column, index) => (
+            <div className="mega__column" key={column.title || index}>
+              {column.title ? (
+                <p className="mega__title">{column.title}</p>
+              ) : null}
+              <ul>
+                {column.links.map((item) => {
+                  const href = itemHref(parentTo, item);
+                  return (
+                    <li key={`${item.name}-${item.to}`}>
+                      <NavAnchor className="mega__link" to={href}>
+                        {column.icon ? (
+                          <FontAwesomeIcon
+                            icon={column.icon}
+                            className="mega__glyph"
+                          />
+                        ) : null}
+                        {item.name}
+                      </NavAnchor>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           ))}
-        </ul>
-      )}
+        </div>
+        {featured ? (
+          <Link className="mega__card" to={featured.to}>
+            <img src={featured.image} alt="" />
+            <div className="mega__card-body">
+              <p>{featured.title}</p>
+              <span className="mega__cta">{featured.cta}</span>
+            </div>
+          </Link>
+        ) : null}
+      </div>
+      {footer.length > 0 ? (
+        <div className="mega__footer">
+          {footer.map((item) => (
+            <NavAnchor
+              key={item.name}
+              className="mega__footer-btn"
+              to={itemHref(parentTo, item)}
+            >
+              {item.name}
+            </NavAnchor>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
 
-HamburgerSection.propTypes = {
-  link: PropTypes.shape({
-    id: PropTypes.number.isRequired,
-    name: PropTypes.string.isRequired,
-    to: PropTypes.string.isRequired,
-    hasDropDown: PropTypes.bool,
-    icon: PropTypes.object,
-    subLinks: PropTypes.arrayOf(subLinkPropType),
+MegaPanel.propTypes = {
+  parentTo: PropTypes.string.isRequired,
+  menu: PropTypes.shape({
+    columns: PropTypes.array,
+    featured: PropTypes.object,
+    footer: PropTypes.array,
   }).isRequired,
-  sectionOpen: PropTypes.bool.isRequired,
-  mobileNestedOpen: PropTypes.objectOf(PropTypes.bool).isRequired,
-  onToggleSection: PropTypes.func.isRequired,
-  onToggleNested: PropTypes.func.isRequired,
+};
+
+function CompactMenu({ parentTo, subLinks }) {
+  return (
+    <ul className="compact" role="navigation">
+      {subLinks.map((item) => {
+        const href = itemHref(parentTo, item);
+        return (
+          <li key={`${item.name}-${item.to}`}>
+            <NavAnchor className="compact__link" to={href}>
+              {item.name}
+            </NavAnchor>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+CompactMenu.propTypes = {
+  parentTo: PropTypes.string.isRequired,
+  subLinks: PropTypes.array.isRequired,
+};
+
+function DesktopItem({ link, open, setOpenId }) {
+  const label = link.label || link.name;
+  const showMenu = open && link.hasDropDown;
+  const wide = link.menu?.columns?.length;
+
+  return (
+    <div
+      className={`nav-item${open ? " is-open" : ""}`}
+      onMouseEnter={() => link.hasDropDown && setOpenId(link.id)}
+      onMouseLeave={() =>
+        setOpenId((id) => (id === link.id ? null : id))
+      }
+      onFocus={() => link.hasDropDown && setOpenId(link.id)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setOpenId((id) => (id === link.id ? null : id));
+        }
+      }}
+    >
+      <Link
+        to={link.to}
+        className="nav-item__link"
+        aria-expanded={link.hasDropDown ? open : undefined}
+      >
+        {label}
+        {link.hasDropDown ? (
+          <FontAwesomeIcon
+            icon={open ? faMinus : faPlus}
+            className="nav-item__mark"
+          />
+        ) : null}
+      </Link>
+      {showMenu && wide ? (
+        <MegaPanel parentTo={link.to} menu={link.menu} />
+      ) : null}
+      {showMenu && !wide && link.subLinks?.length ? (
+        <CompactMenu parentTo={link.to} subLinks={link.subLinks} />
+      ) : null}
+    </div>
+  );
+}
+
+DesktopItem.propTypes = {
+  link: PropTypes.object.isRequired,
+  open: PropTypes.bool.isRequired,
+  setOpenId: PropTypes.func.isRequired,
+};
+
+function DrawerNested({ parentTo, subLink }) {
+  const [open, setOpen] = useState(false);
+  const nested = subLink.subLinks2 || [];
+  const href = itemHref(parentTo, subLink);
+  const expandable = nested.length > 0;
+
+  return (
+    <li className="drawer-sub__item">
+      <div className="drawer-sub__row">
+        {href ? (
+          <NavAnchor className="drawer-sub__link" to={href}>
+            {subLink.name}
+          </NavAnchor>
+        ) : (
+          <button
+            type="button"
+            className="drawer-sub__link"
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {subLink.name}
+            {expandable ? (
+              <FontAwesomeIcon
+                icon={faChevronDown}
+                className={`drawer-sub__caret${open ? " is-open" : ""}`}
+              />
+            ) : null}
+          </button>
+        )}
+        {expandable && href ? (
+          <button
+            type="button"
+            className="drawer-sub__toggle"
+            aria-expanded={open}
+            aria-label={`${open ? "Hide" : "Show"} ${subLink.name}`}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <FontAwesomeIcon
+              icon={faChevronDown}
+              className={open ? "is-open" : ""}
+            />
+          </button>
+        ) : null}
+      </div>
+      {expandable && open ? (
+        <ul className="drawer-nested">
+          {nested.map((item) => (
+            <li key={`${item.name}-${item.to}`}>
+              <NavAnchor
+                className="drawer-nested__link"
+                to={itemHref(parentTo, item)}
+              >
+                {item.name}
+              </NavAnchor>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+DrawerNested.propTypes = {
+  parentTo: PropTypes.string.isRequired,
+  subLink: PropTypes.object.isRequired,
+};
+
+function DrawerSection({ link, open, onToggle }) {
+  const label = link.label || link.name;
+  return (
+    <div className="drawer-section">
+      <div className="drawer-section__row">
+        <Link className="drawer-section__link" to={link.to}>
+          {label}
+        </Link>
+        {link.hasDropDown ? (
+          <button
+            type="button"
+            className="drawer-section__toggle"
+            aria-expanded={open}
+            aria-label={`${open ? "Hide" : "Show"} ${label}`}
+            onClick={onToggle}
+          >
+            <FontAwesomeIcon
+              icon={faChevronDown}
+              className={open ? "is-open" : ""}
+            />
+          </button>
+        ) : null}
+      </div>
+      {open && link.subLinks?.length ? (
+        <ul className="drawer-sub">
+          {link.subLinks.map((subLink, index) => (
+            <DrawerNested
+              key={`${link.id}-${index}`}
+              parentTo={link.to}
+              subLink={subLink}
+            />
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+DrawerSection.propTypes = {
+  link: PropTypes.object.isRequired,
+  open: PropTypes.bool.isRequired,
+  onToggle: PropTypes.func.isRequired,
 };
 
 export default function Navbar({
@@ -383,11 +379,9 @@ export default function Navbar({
   electionsConfig = null,
 }) {
   const location = useLocation();
-  const [hasScrolled, setHasScrolled] = useState(false);
   const [hamburgerOpen, setHamburgerOpen] = useState(false);
   const [mobileSectionOpen, setMobileSectionOpen] = useState({});
-  const [mobileNestedOpen, setMobileNestedOpen] = useState({});
-  const [openBigSubRow, setOpenBigSubRow] = useState(null);
+  const [openId, setOpenId] = useState(null);
 
   const navLinks = useMemo(() => buildNavLinks(clubData), [clubData]);
 
@@ -402,31 +396,16 @@ export default function Navbar({
     setMobileSectionOpen((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
-  const toggleMobileNested = useCallback((parentId, childIndex) => {
-    const key = `${parentId}-${childIndex}`;
-    setMobileNestedOpen((prev) => ({ ...prev, [key]: !prev[key] }));
-  }, []);
-
-  const toggleBigSubRow = useCallback((parentId, rowIndex) => {
-    const nextKey = `${parentId}-${rowIndex}`;
-    setOpenBigSubRow((prev) => (prev === nextKey ? null : nextKey));
-  }, []);
-
-  useEffect(() => {
-    const handleScroll = () => setHasScrolled(window.scrollY > 50);
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
   useEffect(() => {
     setHamburgerOpen(false);
+    setOpenId(null);
   }, [location]);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 1000px)");
     const onBreakpoint = () => {
       if (!mq.matches) setHamburgerOpen(false);
+      setOpenId(null);
     };
     mq.addEventListener("change", onBreakpoint);
     return () => mq.removeEventListener("change", onBreakpoint);
@@ -441,100 +420,15 @@ export default function Navbar({
   }, [hamburgerOpen]);
 
   useEffect(() => {
-    if (!hamburgerOpen) return;
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") setHamburgerOpen(false);
+    if (!hamburgerOpen && openId == null) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      setHamburgerOpen(false);
+      setOpenId(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [hamburgerOpen]);
-
-  const scrolledStyle = {
-    background: hasScrolled ? "white" : "transparent",
-    opacity: hasScrolled ? 1 : 0.5,
-    transition: "all 0.3s ease-in-out",
-  };
-
-  const desktopItems = useMemo(
-    () =>
-      navLinksFiltered.map((link) => {
-        const {
-          name,
-          subLinks = [],
-          hasDropDown,
-          icon = ICON_FALLBACK[name],
-          id,
-          to,
-          bigSubLink,
-        } = link;
-
-        return (
-          <div className="relative first-dropdowns" key={id}>
-            <Link to={to} className="link">
-              {icon && <FontAwesomeIcon icon={icon} className="icon" />} {name}{" "}
-              {hasDropDown ? (
-                <FontAwesomeIcon
-                  icon={faCaretDown}
-                  className="dropdown-icon icon"
-                />
-              ) : null}
-            </Link>
-
-            {hasDropDown && !bigSubLink && (
-              <ul className="dropdowns">
-                {subLinks.map((subLink, index) => (
-                  <DesktopSmallSubRow
-                    key={`${id}-s-${index}`}
-                    parentTo={to}
-                    parentId={id}
-                    index={index}
-                    subLink={subLink}
-                  />
-                ))}
-              </ul>
-            )}
-
-            {hasDropDown && bigSubLink && (
-              <ul className="big-dropdowns">
-                {subLinks.map((subLink, index) => (
-                  <DesktopBigSubRow
-                    key={`${id}-b-${index}`}
-                    parentTo={to}
-                    parentId={id}
-                    index={index}
-                    subLink={subLink}
-                    rowOpen={openBigSubRow === `${id}-${index}`}
-                    onToggleRow={() => toggleBigSubRow(id, index)}
-                  />
-                ))}
-              </ul>
-            )}
-          </div>
-        );
-      }),
-    [navLinksFiltered, openBigSubRow, toggleBigSubRow],
-  );
-
-  const hamburgerItems = useMemo(
-    () =>
-      navLinksFiltered.map((link) => (
-        <HamburgerSection
-          key={link.id}
-          link={link}
-          sectionOpen={!!mobileSectionOpen[link.id]}
-          mobileNestedOpen={mobileNestedOpen}
-          onToggleSection={() => toggleMobileSection(link.id)}
-          onToggleNested={(index) => toggleMobileNested(link.id, index)}
-        />
-      )),
-    [
-      navLinksFiltered,
-      mobileSectionOpen,
-      mobileNestedOpen,
-      toggleMobileSection,
-      toggleMobileNested,
-    ],
-  );
+  }, [hamburgerOpen, openId]);
 
   return (
     <>
@@ -544,9 +438,18 @@ export default function Navbar({
         }
       />
       <div className="navbar">
-        <ul className="nav-links" style={hasScrolled ? scrolledStyle : {}}>
+        <div className="nav-links">
           <NavLogo />
-          {desktopItems}
+          <div className="nav-links__items">
+            {navLinksFiltered.map((link) => (
+              <DesktopItem
+                key={link.id}
+                link={link}
+                open={openId === link.id}
+                setOpenId={setOpenId}
+              />
+            ))}
+          </div>
           <SiteSearch
             placement="nav"
             navLinks={navLinksFiltered}
@@ -555,7 +458,7 @@ export default function Navbar({
             electionsConfig={electionsConfig}
             cardinalympicsEvents={cardinalympicsEvents}
           />
-        </ul>
+        </div>
       </div>
 
       <div className="hamburger-menu">
@@ -569,23 +472,23 @@ export default function Navbar({
             electionsConfig={electionsConfig}
             cardinalympicsEvents={cardinalympicsEvents}
           />
-          <FontAwesomeIcon
-            icon={hamburgerOpen ? faXmark : faBars}
+          <button
+            type="button"
             className="hamburger-button"
-            onClick={() => setHamburgerOpen((o) => !o)}
-            style={{ display: hamburgerOpen ? "none" : "block" }}
-          />
+            aria-label={hamburgerOpen ? "Close menu" : "Open menu"}
+            onClick={() => setHamburgerOpen((open) => !open)}
+          >
+            <FontAwesomeIcon icon={hamburgerOpen ? faXmark : faBars} />
+          </button>
         </div>
       </div>
-      {hamburgerOpen && (
+      {hamburgerOpen ? (
         <div
           className="navbar-drawer-backdrop"
           onClick={() => setHamburgerOpen(false)}
-          role="button"
-          tabIndex={-1}
-          aria-label="Close menu"
+          role="presentation"
         />
-      )}
+      ) : null}
       <div
         className={
           hamburgerOpen
@@ -593,12 +496,22 @@ export default function Navbar({
             : "hamburger-nav hamburger-nav--closed"
         }
       >
-        <FontAwesomeIcon
-          icon={hamburgerOpen ? faXmark : faBars}
+        <button
+          type="button"
           className="hamburger-button2"
-          onClick={() => setHamburgerOpen((o) => !o)}
-        />
-        {hamburgerItems}
+          aria-label="Close menu"
+          onClick={() => setHamburgerOpen(false)}
+        >
+          <FontAwesomeIcon icon={faXmark} />
+        </button>
+        {navLinksFiltered.map((link) => (
+          <DrawerSection
+            key={link.id}
+            link={link}
+            open={!!mobileSectionOpen[link.id]}
+            onToggle={() => toggleMobileSection(link.id)}
+          />
+        ))}
       </div>
     </>
   );
